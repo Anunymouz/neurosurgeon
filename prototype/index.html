@@ -1,0 +1,297 @@
+<meta charset="utf-8">
+<title>Neuroanatomy 3D Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool, calm and precise
+   IDEA a radiology reading room: dark stage, the specimen lit, atlas colours per system
+   PICTURE the live 3D brain and skull, filling the stage
+   COLOUR graphite stage, bone ivory, cortex rose, CSF blue, deep amber, brainstem violet
+   TYPE Manrope 800 + Inter
+   LAYOUT laptop: stage left, atlas panel right; phone: stage on top 58%, panel scrolls beneath */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ef,#121315);--panel:light-dark(#ffffff,#1b1d20);--ink:light-dark(#1b1c1e,#ecebe8);--mute:light-dark(#5d5f63,#a3a5aa);--line:light-dark(#e2dfda,#2c2f34);--stage:#16181b;--accent:#ffcf4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100%}
+.stage{position:relative;background:radial-gradient(120% 90% at 50% 40%,#2a2d33,var(--stage));overflow:hidden;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.title{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));color:#f2efe9;pointer-events:none}
+.title h1{font:800 clamp(22px,2.6vw,32px)/1.05 Manrope,sans-serif;letter-spacing:-.02em;margin:0}
+.title p{margin:4px 0 0;color:#b8bac0;font-size:13px}
+.hint{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom,0px));right:16px;color:#9a9ca3;font-size:13px;pointer-events:none;text-align:right}
+.tag{position:absolute;left:0;top:0;pointer-events:none;transform:translate(-50%,-100%);display:none}
+.tag span{display:block;background:#fffdf8;color:#16181b;font-weight:600;font-size:14px;padding:5px 10px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 10px #0006}
+.tag i{display:block;width:2px;height:26px;background:var(--accent);margin:0 auto}
+.tag b{display:block;width:10px;height:10px;border-radius:50%;background:var(--accent);margin:-2px auto 0;border:2px solid #16181b}
+.tools{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;flex-wrap:wrap}
+.tools button,.btn{font:500 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #ffffff2a;background:#ffffff14;color:#f2efe9;cursor:pointer}
+.tools button:hover{background:#ffffff26}.tools button[aria-pressed=true]{background:var(--accent);color:#16181b;border-color:var(--accent)}
+.panel{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px)) 18px;padding-right:max(18px,env(safe-area-inset-right,0px))}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:18px;min-height:132px}
+.card h2{font:800 20px/1.15 Manrope,sans-serif;letter-spacing:-.01em;margin:0 0 4px}
+.card .meta{color:var(--mute);font-size:13px;margin-bottom:8px}
+.card p{margin:0 0 10px}
+.card .row{display:flex;gap:6px;flex-wrap:wrap}
+.card .btn{background:transparent;color:var(--ink);border-color:var(--line);min-height:36px;font-size:13px}
+.card .btn:hover{border-color:var(--mute)}
+.card.empty{color:var(--mute)}
+h3{font:600 13px Inter,sans-serif;color:var(--mute);margin:0 0 8px}
+.side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:18px}
+.side button{min-height:38px;border:0;background:transparent;color:var(--ink);font:500 13px Inter,sans-serif;cursor:pointer}
+.side button+button{border-left:1px solid var(--line)}
+.side button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .sw{width:14px;height:14px;border-radius:4px;flex:none}
+summary .nm{flex:1;font-weight:600}
+summary .ct{color:var(--mute);font-size:13px}
+summary input{width:18px;height:18px;accent-color:#e0a800;margin:0}
+.parts{list-style:none;margin:0 0 10px;padding:0 0 0 24px}
+.parts li{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;cursor:pointer;border-radius:6px;padding:0 6px}
+.parts li:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.parts li.sel{background:color-mix(in srgb,#e0a800 22%,transparent)}
+.parts li.off{color:var(--mute);text-decoration:line-through}
+.ghost{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:0 0 10px 24px}
+.credits{color:var(--mute);font-size:13px;margin-top:18px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#c9cbd0;font-size:15px}
+@media(max-width:760px){
+.app{grid-template-columns:minmax(0,1fr);grid-template-rows:58% minmax(0,1fr)}
+.panel{border-left:0;border-top:1px solid var(--line)}
+.hint{display:none}
+.card{min-height:0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <div class="title"><h1>Brain &amp; skull</h1><p>Neuroanatomy prototype · 61 structures</p></div>
+    <div class="loading" id="loading">Loading model…</div>
+    <div class="tag" id="tag"><span id="tagText"></span><i></i><b></b></div>
+    <div class="tools">
+      <button id="reset">Reset view</button>
+      <button id="showAll">Show all</button>
+    </div>
+    <div class="hint">Drag to rotate · scroll or pinch to zoom · right-drag to pan · tap a part</div>
+  </div>
+  <aside class="panel">
+    <div class="card empty" id="info"><h2>Tap a structure</h2><p>Select any part of the model, or pick one from the list below, to see its name and a short note.</p></div>
+    <h3>Hemisphere</h3>
+    <div class="side" id="side"><button data-s="both" aria-pressed="true">Both</button><button data-s="left" aria-pressed="false">Left only</button><button data-s="right" aria-pressed="false">Right only</button></div>
+    <h3>Layers</h3>
+    <div id="layers"></div>
+    <p class="credits">Models: BodyParts3D, © The Database Center for Life Science, licensed under CC BY 4.0. Descriptions are drafts awaiting expert review. Throwaway prototype.</p>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/meshopt_decoder.js"></script>
+<script>
+{
+const GROUPS = [
+  {k:'Skull', c:'#e9dfc8', d:'Bones of the cranial vault and base that enclose the brain.'},
+  {k:'Cerebral cortex', c:'#e59a9a', d:'The folded outer grey matter of the cerebrum. Each fold (gyrus) is a separate part here.'},
+  {k:'Deep structures', c:'#e8b25a', d:'Structures inside the hemispheres and diencephalon, beneath the cortex.'},
+  {k:'Ventricles', c:'#5aa7e8', d:'Connected cavities filled with cerebrospinal fluid.'},
+  {k:'Brainstem', c:'#a88ad8', d:'Midbrain, pons and medulla, linking the cerebrum and cerebellum to the spinal cord.'},
+  {k:'Cerebellum', c:'#d77fb0', d:'Coordinates movement, balance and posture.'},
+];
+const NOTES = {
+  'precentral gyrus':'Primary motor cortex. Lies directly in front of the central sulcus and controls voluntary movement of the opposite side of the body.',
+  'postcentral gyrus':'Primary somatosensory cortex. Lies directly behind the central sulcus and receives touch, pain and position sense from the opposite side.',
+  'superior frontal gyrus':'Uppermost gyrus of the frontal lobe, running front to back alongside the midline.',
+  'middle frontal gyrus':'Middle of the three horizontal frontal gyri; contains the frontal eye field at its back end.',
+  'inferior frontal gyrus':'Lowest frontal gyrus. On the dominant (usually left) side its back part is Broca’s area for speech production.',
+  'superior parietal lobule':'Parietal region above the intraparietal sulcus, involved in spatial orientation.',
+  'supramarginal gyrus':'Curves around the end of the lateral sulcus; part of the language network on the dominant side.',
+  'angular gyrus':'Arches around the end of the superior temporal sulcus; involved in reading and language.',
+  'middle temporal gyrus':'Middle horizontal gyrus of the temporal lobe.',
+  'inferior temporal gyrus':'Lowest gyrus of the temporal lobe, involved in visual object recognition.',
+  'fusiform gyrus':'On the underside of the temporal and occipital lobes; involved in face and word recognition.',
+  'parahippocampal gyrus':'On the medial underside of the temporal lobe, alongside the hippocampus.',
+  'cingulate gyrus':'Arches over the corpus callosum on the medial surface; part of the limbic system.',
+  'insula':'Cortex hidden deep in the lateral sulcus, covered by the frontal, parietal and temporal lobes.',
+  'occipital lobe':'Rearmost lobe; contains the primary visual cortex.',
+  'hippocampus':'Curved structure in the medial temporal lobe, essential for forming new memories.',
+  'internal capsule':'Compact band of white matter carrying motor and sensory fibres between the cortex and brainstem.',
+  'lateral ventricle':'The largest ventricle, one in each hemisphere, with frontal, occipital and temporal horns.',
+  'third ventricle':'Narrow midline cavity between the two halves of the diencephalon.',
+  'fourth ventricle':'Cavity between the pons and medulla in front and the cerebellum behind.',
+  'cerebral aqueduct':'Narrow channel through the midbrain connecting the third and fourth ventricles.',
+  'midbrain':'Uppermost part of the brainstem; contains the nuclei of cranial nerves III and IV.',
+  'pons':'Middle part of the brainstem; relays signals to the cerebellum and contains cranial nerve nuclei V–VIII.',
+  'medulla oblongata':'Lowest part of the brainstem, continuous with the spinal cord; controls breathing and heart rate.',
+  'cerebellum':'Behind the brainstem under the occipital lobes; coordinates movement and balance.',
+  'hypothalamus':'Below the thalamus; controls hormones, temperature, hunger and thirst.',
+  'pineal body':'Small midline gland behind the third ventricle that produces melatonin.',
+  'habenula':'Small paired structure at the back of the third ventricle, part of the epithalamus.',
+  'superior colliculus':'Upper bump on the back of the midbrain, involved in visual reflexes.',
+  'inferior colliculus':'Lower bump on the back of the midbrain, a relay in the hearing pathway.',
+  'subcortex of cerebral hemisphere':'In this dataset, the interior of the hemisphere (white matter and deep grey nuclei) modelled as one piece.',
+  'intermediate hypothalamic region':'Middle zone of the hypothalamus.',
+};
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const baseName = n => n.replace(/^(left|right) /,'').replace(/ of (left|right) /,' of ');
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 0.7));
+const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(1, 1.5, 1.2); camera.add(key);
+const rim = new THREE.DirectionalLight(0x9fb4ff, 0.35); rim.position.set(-1.5, 0.5, -1); camera.add(rim);
+scene.add(camera);
+
+const parts = []; let selected = null; let side = 'both'; let home = null;
+const groupOn = {}; GROUPS.forEach(g => groupOn[g.k] = true);
+let ghostSkull = true;
+
+function seeded(i){ let s = (i+1)*16807 % 2147483647; return () => (s = s*16807 % 2147483647) / 2147483647; }
+
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage);
+
+const loader = new THREE.GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+async function fetchModel(){
+  try { const r = await fetch('brain.glb'); if (r.ok) return await r.arrayBuffer(); } catch(e) {}
+  const t = await (await fetch('brain.b64.txt')).text();
+  return Uint8Array.from(atob(t.trim()), c => c.charCodeAt(0)).buffer;
+}
+fetchModel().then(buf => loader.parse(buf, '', gltf => {
+  const root = gltf.scene;
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const meta = o.userData;
+    const g = GROUPS.find(g => g.k === meta.group);
+    const col = new THREE.Color(g.c); const r = seeded(parts.length);
+    col.offsetHSL((r()-.5)*.04, (r()-.5)*.12, (r()-.5)*.12); col.convertSRGBToLinear();
+    o.geometry.computeVertexNormals();
+    o.material = new THREE.MeshStandardMaterial({color:col, roughness:.62, metalness:0});
+    o.userData.base = col.clone();
+    parts.push({mesh:o, name:meta.name, group:meta.group, side:meta.side, fma:meta.fma, hidden:false});
+  });
+  scene.add(root);
+  const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length()/2;
+  controls.target.copy(c);
+  home = {target:c.clone(), pos:c.clone().add(new THREE.Vector3(-0.9, 0.35, 1.25).normalize().multiplyScalar(r*3.1))};
+  resetView(); buildLayers(); apply();
+  document.getElementById('loading').remove();
+}, fail)).catch(fail);
+function fail(){ document.getElementById('loading').textContent = 'Could not load the model.'; }
+
+function resetView(){ camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); }
+
+function visible(p){
+  if (p.hidden || !groupOn[p.group]) return false;
+  if (side !== 'both' && p.side !== 'midline' && p.side !== side && p.group !== 'Skull') return false;
+  return true;
+}
+function apply(){
+  for (const p of parts){
+    const m = p.mesh.material, v = visible(p);
+    p.mesh.visible = v;
+    const ghost = p.group === 'Skull' && ghostSkull;
+    m.transparent = ghost; m.opacity = ghost ? .18 : 1; m.depthWrite = !ghost;
+    m.color.copy(p.mesh.userData.base);
+    m.emissive.set(p === selected ? 0x7a5600 : 0x000000);
+  }
+  if (selected && !visible(selected)) select(null);
+  document.querySelectorAll('.parts li').forEach(li => {
+    const p = parts[li.dataset.i]; li.classList.toggle('off', !visible(p)); li.classList.toggle('sel', p === selected);
+  });
+}
+
+function buildLayers(){
+  const el = document.getElementById('layers');
+  el.innerHTML = GROUPS.map(g => {
+    const list = parts.map((p,i) => [p,i]).filter(([p]) => p.group === g.k).sort((a,b) => a[0].name.localeCompare(b[0].name));
+    return `<details><summary><input type="checkbox" id="g-${g.k.replace(/\W/g,'')}" data-g="${g.k}" checked aria-label="Show ${g.k}"><span class="sw" style="background:${g.c}"></span><span class="nm">${g.k}</span><span class="ct">${list.length}</span></summary>`
+      + (g.k === 'Skull' ? `<label class="ghost"><input type="checkbox" id="ghost" checked> See-through</label>` : '')
+      + `<ul class="parts">${list.map(([p,i]) => `<li data-i="${i}">${cap(p.name)}</li>`).join('')}</ul></details>`;
+  }).join('');
+  el.querySelectorAll('summary input').forEach(cb => {
+    cb.addEventListener('click', e => e.stopPropagation());
+    cb.addEventListener('change', () => { groupOn[cb.dataset.g] = cb.checked; apply(); });
+  });
+  document.getElementById('ghost').addEventListener('change', e => { ghostSkull = e.target.checked; apply(); });
+  el.querySelectorAll('.parts li').forEach(li => li.addEventListener('click', () => {
+    const p = parts[li.dataset.i]; p.hidden = false; groupOn[p.group] = true;
+    document.querySelector(`[data-g="${p.group}"]`).checked = true;
+    if (p.group === 'Skull') { ghostSkull = false; document.getElementById('ghost').checked = false; }
+    select(p); focusOn(p);
+  }));
+}
+
+function select(p){
+  selected = p;
+  const info = document.getElementById('info');
+  if (!p){ info.className = 'card empty'; info.innerHTML = '<h2>Tap a structure</h2><p>Select any part of the model, or pick one from the list below, to see its name and a short note.</p>'; tag.style.display = 'none'; apply(); return; }
+  const g = GROUPS.find(g => g.k === p.group);
+  const note = NOTES[baseName(p.name)] || g.d;
+  info.className = 'card';
+  info.innerHTML = '<h2></h2><div class="meta"></div><p></p><div class="row"><button class="btn" id="isolate">Isolate</button><button class="btn" id="hide">Hide</button><button class="btn" id="focus">Zoom to</button></div>';
+  info.querySelector('h2').textContent = cap(p.name);
+  info.querySelector('.meta').textContent = `${p.group} · ${p.side === 'midline' ? 'Midline' : cap(p.side) + ' side'} · ${p.fma}`;
+  info.querySelector('p').textContent = note;
+  document.getElementById('isolate').onclick = () => { parts.forEach(q => q.hidden = q !== p); GROUPS.forEach(g => groupOn[g.k] = true); document.querySelectorAll('summary input').forEach(c => c.checked = true); apply(); focusOn(p); };
+  document.getElementById('hide').onclick = () => { p.hidden = true; select(null); };
+  document.getElementById('focus').onclick = () => focusOn(p);
+  tagText.textContent = cap(p.name);
+  apply();
+}
+
+let anim = null;
+function focusOn(p){
+  const box = new THREE.Box3().setFromObject(p.mesh), c = box.getCenter(new THREE.Vector3());
+  const r = Math.max(box.getSize(new THREE.Vector3()).length()/2, 25);
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  anim = {t:0, fromT:controls.target.clone(), toT:c, fromP:camera.position.clone(), toP:c.clone().add(dir.multiplyScalar(r*3.2))};
+}
+
+const tag = document.getElementById('tag'), tagText = document.getElementById('tagText');
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; anim = null; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 6) return;
+  const rc = renderer.domElement.getBoundingClientRect();
+  ndc.set((e.clientX-rc.left)/rc.width*2-1, -(e.clientY-rc.top)/rc.height*2+1);
+  ray.setFromCamera(ndc, camera);
+  const pickable = parts.filter(p => p.mesh.visible && !(p.group === 'Skull' && ghostSkull)).map(p => p.mesh);
+  const hit = ray.intersectObjects(pickable, false)[0];
+  select(hit ? parts.find(p => p.mesh === hit.object) : null);
+});
+
+document.getElementById('reset').onclick = () => { anim = null; resetView(); };
+document.getElementById('showAll').onclick = () => {
+  parts.forEach(p => p.hidden = false); GROUPS.forEach(g => groupOn[g.k] = true);
+  document.querySelectorAll('summary input').forEach(c => c.checked = true); setSide('both'); apply();
+};
+function setSide(s){ side = s; document.querySelectorAll('#side button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s)); apply(); }
+document.querySelectorAll('#side button').forEach(b => b.onclick = () => setSide(b.dataset.s));
+
+const tmp = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  if (anim){ anim.t = Math.min(1, anim.t + .06); const k = 1 - (1-anim.t)**3;
+    controls.target.lerpVectors(anim.fromT, anim.toT, k); camera.position.lerpVectors(anim.fromP, anim.toP, k); if (anim.t >= 1) anim = null; }
+  controls.update();
+  renderer.render(scene, camera);
+  if (selected && selected.mesh.visible){
+    new THREE.Box3().setFromObject(selected.mesh).getCenter(tmp); tmp.project(camera);
+    tag.style.display = 'block';
+    tag.style.left = ((tmp.x+1)/2*stage.clientWidth) + 'px'; tag.style.top = ((1-tmp.y)/2*stage.clientHeight) + 'px';
+  } else tag.style.display = 'none';
+});
+}
+</script>
