@@ -1,0 +1,291 @@
+<meta charset="utf-8">
+<title>Surgical Approach Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool, calm and clinical
+   IDEA an operative atlas: one case told as numbered steps, the 3D field changing with each step
+   PICTURE the live 3D head: skull opens, dura folds away, a corridor reaches the tumour
+   COLOUR graphite stage, bone ivory, cortex rose, artery red, tumour green, warning amber
+   TYPE Manrope 800 + Inter
+   LAYOUT laptop: stage left, step panel right; phone: stage top 55%, step panel beneath with sticky nav */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ef,#121315);--panel:light-dark(#ffffff,#1b1d20);--ink:light-dark(#1b1c1e,#ecebe8);--mute:light-dark(#5d5f63,#a3a5aa);--line:light-dark(#e2dfda,#2c2f34);--warn:light-dark(#9a5b00,#ffc35a);--warnbg:light-dark(#fff4dc,#2e2615);--stage:#16181b;--accent:#ffcf4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100%}
+.stage{position:relative;background:radial-gradient(120% 90% at 50% 40%,#2a2d33,var(--stage));overflow:hidden;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.stage::before{content:'';position:absolute;left:0;right:0;top:0;height:110px;background:linear-gradient(#16181bcc,#16181b00);pointer-events:none;z-index:1}
+.title{z-index:2;position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));right:16px;color:#f2efe9;pointer-events:none}
+.title h1{font:800 clamp(20px,2.4vw,30px)/1.1 Manrope,sans-serif;letter-spacing:-.02em;margin:0}
+.title p{margin:4px 0 0;color:#b8bac0;font-size:13px}
+.tools{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;flex-wrap:wrap}
+.tools button{font:500 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #ffffff2a;background:#ffffff14;color:#f2efe9;cursor:pointer}
+.tools button:hover{background:#ffffff26}
+.legend{position:absolute;right:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;color:#c9cbd0;font-size:13px;pointer-events:none}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px;display:block}
+.tags{position:absolute;inset:0;pointer-events:none}
+.leaders{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tag.side{transform:translate(0,-50%)}.tag.side i{display:none}
+.tag{position:absolute;transform:translate(-50%,-100%);display:none}
+.tag span{display:block;background:#fffdf8;color:#16181b;font-weight:600;font-size:13px;padding:4px 9px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 10px #0006}
+.tag.risk span{background:#ffcf4a}
+.tag i{display:block;width:2px;height:18px;background:#fffdf8;margin:0 auto}.tag.risk i{background:#ffcf4a}
+.panel{background:var(--panel);border-left:1px solid var(--line);display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+.scroll{overflow-y:auto;padding:22px 20px 12px;padding-right:max(20px,env(safe-area-inset-right,0px))}
+.dots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:14px}
+.dots button{height:6px;border:0;border-radius:3px;background:var(--line);cursor:pointer;padding:0}
+.dots button.done{background:color-mix(in srgb,#e0a800 55%,var(--line))}.dots button.cur{background:#e0a800}
+.count{color:var(--mute);font-size:13px;margin:0 0 4px}
+h2{font:800 26px/1.12 Manrope,sans-serif;letter-spacing:-.02em;margin:0 0 12px}
+.body p{margin:0 0 12px}
+.watch{background:var(--warnbg);border-radius:10px;padding:12px 14px;margin:14px 0}
+.watch h3{font:600 14px Inter,sans-serif;color:var(--warn);margin:0 0 6px}
+.watch ul{margin:0;padding-left:18px}.watch li{margin:3px 0}
+.watch .d{color:var(--mute);font-size:13px;white-space:nowrap}
+.note{color:var(--mute);font-size:13px;margin:16px 0 6px}
+.nav{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--panel)}
+.nav button{min-height:46px;border-radius:10px;font:600 15px Inter,sans-serif;cursor:pointer;padding:0 18px}
+#prev{background:transparent;color:var(--ink);border:1px solid var(--line)}
+#next{background:var(--ink);color:var(--panel);border:1px solid var(--ink)}
+.nav button:disabled{opacity:.4;cursor:default}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#c9cbd0}
+@media(max-width:760px){
+.app{grid-template-columns:minmax(0,1fr);grid-template-rows:55% minmax(0,1fr)}
+.panel{border-left:0;border-top:1px solid var(--line)}
+.legend{display:none}
+h2{font-size:22px}
+.scroll{padding-top:16px}
+}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <div class="title"><h1>Right frontal craniotomy</h1><p>Approach to a deep frontal tumour · illustrative case</p></div>
+    <div class="loading" id="loading">Loading model…</div>
+    <svg class="leaders" id="leaders"></svg><div class="tags" id="tags"></div>
+    <div class="tools"><button id="replay">Replay step</button><button id="view">Reset view</button></div>
+    <div class="legend"><span><i style="background:#7fae5a"></i>Tumour</span><span><i style="background:#ffcf4a"></i>At risk</span><span><i style="background:#c8363a"></i>Arteries</span></div>
+  </div>
+  <aside class="panel">
+    <div class="scroll">
+      <div class="dots" id="dots"></div>
+      <p class="count" id="count"></p>
+      <h2 id="stepTitle"></h2>
+      <div class="body" id="stepBody"></div>
+      <div class="watch" id="watch" hidden><h3>Watch for</h3><ul id="watchList"></ul></div>
+      <p class="note">Illustrative case built on BodyParts3D anatomy (CC BY 4.0). The tumour is simulated and distances are measured on this model. Steps are simplified drafts for the lecturer to rewrite and approve; not surgical guidance.</p>
+    </div>
+    <div class="nav"><button id="prev">Back</button><button id="next">Next step</button></div>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/meshopt_decoder.js"></script>
+<script>
+{
+const COLORS = {'Skull':'#e9dfc8','Cerebral cortex':'#e59a9a','Deep structures':'#cdbfa8','Ventricles':'#5aa7e8','Brainstem':'#a88ad8','Cerebellum':'#d77fb0','Arteries':'#c8363a'};
+const TUMOUR = new THREE.Vector3(-32, 1578, 128), TR = 12;
+const RISK = [
+  {name:'right precentral gyrus', label:'Motor cortex', why:'Primary motor cortex behind the entry point. Injury gives weakness of the left side.'},
+  {name:'right internal capsule', label:'Internal capsule', why:'Descending motor fibres deep to the tumour.'},
+  {name:'right lateral ventricle', label:'Frontal horn', why:'Entering it lets blood and debris into the CSF spaces.'},
+  {name:'anterolateral central branch of right middle cerebral artery', label:'Lenticulostriate arteries', why:'Small perforating arteries supplying the internal capsule and basal ganglia.'},
+  {name:'right anterior cerebral artery', label:'Anterior cerebral artery', why:'Runs along the medial surface; at risk with a deep medial resection.'},
+];
+// s: skull hidden|ghost|solid · cx: cortex opacity · flap 0..1 · dura 0..1 · cut 0..1 corridor · tum 0..1 tumour size · line · risk · view
+const STEPS = [
+  {t:'The case', s:'ghost', cx:1, flap:0, dura:0, cut:0, tum:1, line:false, risk:false, view:'overview',
+   b:['A 2.5 cm tumour lies deep in the right frontal lobe, beneath the middle frontal gyrus.','This walkthrough follows one approach to it, from planning to resection. Rotate and zoom the model at any step.']},
+  {t:'Plan the route', s:'hidden', cx:.22, flap:0, dura:0, cut:0, tum:1, line:true, risk:true, view:'plan',
+   b:['With the cortex made transparent, the tumour’s neighbours become visible. The dashed line is the planned trajectory, from the skull surface to the centre of the tumour.','The entry point is on the middle frontal gyrus, in front of the motor strip. On the right (usually non-dominant) side the route also keeps away from the speech areas.']},
+  {t:'Craniotomy', s:'solid', cx:1, flap:1, dura:1, cut:0, tum:1, line:false, risk:false, view:'surgeon',
+   b:['With the head fixed and the entry point marked by neuronavigation, burr holes are made and joined with a craniotome. The bone flap is lifted away.','The window is centred over the trajectory and sized to give room to work, not to expose the whole lobe.']},
+  {t:'Open the dura', s:'solid', cx:1, flap:1, dura:0, cut:0, tum:1, line:false, risk:false, view:'surgeon',
+   b:['The dura is opened as a flap and folded back, exposing the cortex.','The surgeon checks the surface anatomy against navigation before choosing exactly where to enter.']},
+  {t:'Corticectomy and corridor', s:'solid', cx:1, flap:1, dura:0, cut:1, tum:1, line:false, risk:true, view:'surgeon',
+   b:['A small opening is made in the cortex and a narrow corridor is developed through the white matter, down to the tumour.','The corridor follows the planned trajectory, kept as narrow as the work allows.']},
+  {t:'Resection', s:'solid', cx:1, flap:1, dura:0, cut:1, tum:0, line:false, risk:true, view:'surgeon',
+   b:['The tumour is debulked from inside, then separated from the surrounding brain.','Resection slows down at its deep and posterior limits, where the frontal horn, internal capsule and motor fibres lie.']},
+  {t:'Review', s:'ghost', cx:.35, flap:1, dura:0, cut:1, tum:0, line:true, risk:true, view:'plan',
+   b:['The whole route at once: bone window, corridor and resection cavity, with the structures the plan worked around.','Closure (dura, bone flap with plates, skin) would follow and could be its own step.']},
+];
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, .7));
+const key = new THREE.DirectionalLight(0xffffff, .9); key.position.set(1, 1.5, 1.2); camera.add(key); scene.add(camera);
+const ro = new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); }); ro.observe(stage);
+
+// Shared cut uniforms: a cylinder along the trajectory (E = cortical entry, D = outward direction)
+const U = {uE:{value:new THREE.Vector3()}, uD:{value:new THREE.Vector3()}};
+const cutSkull = {uR:{value:24}, uT0:{value:-4}, uT1:{value:60}, uOn:{value:0}, uInv:{value:0}, uOff:{value:new THREE.Vector3()}};
+const cutFlap = {uR:{value:24}, uT0:{value:-4}, uT1:{value:60}, uOn:{value:1}, uInv:{value:1}, uOff:{value:new THREE.Vector3()}};
+const cutBrain = {uR:{value:7}, uT0:{value:0}, uT1:{value:6}, uOn:{value:0}, uInv:{value:0}, uOff:{value:new THREE.Vector3()}};
+function cutMaterial(color, cut){
+  const m = new THREE.MeshStandardMaterial({color:new THREE.Color(color).convertSRGBToLinear(), roughness:.6, side:THREE.DoubleSide});
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U, cut);
+    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vW;uniform vec3 uE,uD,uOff;uniform float uR,uT0,uT1,uOn,uInv;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+      if (uOn > .5) { vec3 p = vW - uOff - uE; float t = dot(p, uD); float r = length(p - t*uD);
+        bool inside = r < uR && t > uT0 && t < uT1; if ((uInv > .5) != inside) discard; }`);
+  };
+  return m;
+}
+
+const parts = []; let flapGroup, tumour, dura, line, E = new THREE.Vector3(), D = new THREE.Vector3(), skullTop = 0, home;
+const state = {s:'ghost', cx:1, flap:0, dura:0, cut:0, tum:1}; let from = null, to = null, tAnim = 1;
+let step = 0;
+
+async function fetchModel(){
+  try { const r = await fetch('surgery.glb'); if (r.ok) return await r.arrayBuffer(); } catch(e) {}
+  const t = await (await fetch('surgery.b64.txt')).text();
+  return Uint8Array.from(atob(t.trim()), c => c.charCodeAt(0)).buffer;
+}
+const loader = new THREE.GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+fetchModel().then(buf => loader.parse(buf, '', setup, fail)).catch(fail);
+function fail(){ document.getElementById('loading').textContent = 'Could not load the model.'; }
+
+function setup(gltf){
+  const root = gltf.scene; scene.add(root); root.updateMatrixWorld(true);
+  root.traverse(o => { if (!o.isMesh) return;
+    const g = o.userData.group; o.geometry.computeVertexNormals();
+    o.material = cutMaterial(COLORS[g], g === 'Skull' ? cutSkull : g === 'Arteries' ? {...cutSkull, uOn:{value:0}} : cutBrain);
+    o.userData.base = o.material.color.clone();
+    parts.push({mesh:o, name:o.userData.name, group:g});
+  });
+  // Trajectory: from the tumour outwards, lateral-superior-anterior; find cortical entry and skull surface by ray casting inwards
+  D.set(-.55, .82, .15).normalize();
+  const rc = new THREE.Raycaster(TUMOUR.clone().addScaledVector(D, 200), D.clone().negate());
+  const hitOf = gr => rc.intersectObjects(parts.filter(p => gr.includes(p.group)).map(p => p.mesh), false)[0];
+  E.copy(hitOf(['Cerebral cortex','Deep structures']).point);
+  const sk = hitOf(['Skull']); skullTop = sk ? sk.distance : 0;
+  U.uE.value.copy(E); U.uD.value.copy(D);
+  const depth = E.distanceTo(TUMOUR);
+  cutBrain.uT0.value = -depth; cutBrain.uT1.value = 30;
+  // Bone flap: copies of skull meshes that keep only the window, moved by uOff
+  flapGroup = new THREE.Group();
+  parts.filter(p => p.group === 'Skull').forEach(p => { const m = new THREE.Mesh(p.mesh.geometry, cutMaterial(COLORS.Skull, cutFlap)); p.mesh.matrixWorld.decompose(m.position, m.quaternion, m.scale); flapGroup.add(m); });
+  scene.add(flapGroup);
+  // Tumour: a lumpy sphere
+  const tg = new THREE.IcosahedronGeometry(TR, 5), pa = tg.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pa.count; i++){ v.fromBufferAttribute(pa, i); const n = 1 + .12*Math.sin(v.x*.5)*Math.cos(v.y*.43) + .08*Math.sin(v.z*.7); v.multiplyScalar(n); pa.setXYZ(i, v.x, v.y, v.z); }
+  tg.computeVertexNormals();
+  tumour = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({color:new THREE.Color('#7fae5a').convertSRGBToLinear(), roughness:.45, emissive:0x0c1a06}));
+  tumour.position.copy(TUMOUR); scene.add(tumour);
+  // Dura: a thin translucent cap over the window
+  dura = new THREE.Mesh(new THREE.CircleGeometry(23, 48), new THREE.MeshStandardMaterial({color:0x9fb6c8, roughness:.35, transparent:true, opacity:.92, side:THREE.DoubleSide}));
+  dura.position.copy(E).addScaledVector(D, 3); dura.lookAt(E.clone().addScaledVector(D, 10)); scene.add(dura);
+  // Trajectory line
+  line = new THREE.Group(); const segM = new THREE.MeshBasicMaterial({color:0xffcf4a, depthTest:false, transparent:true, opacity:.95});
+  for (let d = 0; d < depth + 70; d += 7){ const seg = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 4.5, 8), segM); seg.position.copy(TUMOUR).addScaledVector(D, d + 2.25); seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), D); line.add(seg); }
+  line.renderOrder = 10; line.children.forEach(c => c.renderOrder = 10); scene.add(line);
+  // Distances from tumour surface to structures at risk, measured on the model
+  const tags = document.getElementById('tags');
+  RISK.forEach(r => {
+    r.part = parts.find(p => p.name === r.name); if (!r.part) return;
+    const g = r.part.mesh.geometry.attributes.position, w = new THREE.Vector3(); let best = 1e9, bp = new THREE.Vector3();
+    for (let i = 0; i < g.count; i++){ w.fromBufferAttribute(g, i).applyMatrix4(r.part.mesh.matrixWorld); const d = w.distanceTo(TUMOUR); if (d < best){ best = d; bp.copy(w); } }
+    r.mm = Math.max(0, Math.round(best - TR)); r.at = bp;
+    r.el = document.createElement('div'); r.el.className = 'tag risk'; r.el.innerHTML = '<span></span><i></i>'; r.el.firstChild.textContent = r.label; tags.appendChild(r.el);
+  });
+  const tt = document.createElement('div'); tt.className = 'tag'; tt.innerHTML = '<span>Tumour</span><i></i>'; tags.appendChild(tt); tumour.userData.tag = tt;
+  const c = new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3());
+  home = c;
+  document.getElementById('loading').remove();
+  buildDots(); go(0, true);
+}
+
+function viewFor(name){
+  if (name === 'overview') return {t:home.clone(), p:home.clone().add(new THREE.Vector3(-1, .55, 1).normalize().multiplyScalar(460))};
+  if (name === 'plan') return {t:TUMOUR.clone(), p:TUMOUR.clone().add(new THREE.Vector3(-1, .5, .75).normalize().multiplyScalar(300))};
+  const side = new THREE.Vector3(0, 0, 1).cross(D).normalize();
+  return {t:TUMOUR.clone(), p:E.clone().addScaledVector(D, 300).addScaledVector(side, 30)};
+}
+let cam = null;
+function go(i, instant){
+  step = Math.max(0, Math.min(STEPS.length-1, i)); const S = STEPS[step];
+  from = {...state}; to = {s:S.s, cx:S.cx, flap:S.flap, dura:S.dura, cut:S.cut, tum:S.tum}; tAnim = instant ? 1 : 0;
+  if (instant) Object.assign(state, to);
+  const v = viewFor(S.view); cam = {t:0, fT:controls.target.clone(), tT:v.t, fP:camera.position.clone(), tP:v.p}; if (instant){ camera.position.copy(v.p); controls.target.copy(v.t); cam = null; }
+  line.visible = S.line;
+  document.getElementById('count').textContent = `Step ${step+1} of ${STEPS.length}`;
+  document.getElementById('stepTitle').textContent = S.t;
+  const body = document.getElementById('stepBody'); body.innerHTML = ''; S.b.forEach(t => { const p = document.createElement('p'); p.textContent = t; body.appendChild(p); });
+  const watch = document.getElementById('watch'), wl = document.getElementById('watchList'); watch.hidden = !S.risk; wl.innerHTML = '';
+  if (S.risk) RISK.filter(r => r.part).forEach(r => { const li = document.createElement('li'); li.innerHTML = '<b></b> <span class="d"></span><br>'; li.children[0].textContent = r.label; li.children[1].textContent = `≈ ${r.mm} mm from tumour`; li.append(r.why); wl.appendChild(li); });
+  document.getElementById('prev').disabled = step === 0;
+  document.getElementById('next').textContent = step === STEPS.length-1 ? 'Start again' : 'Next step';
+  document.querySelectorAll('#dots button').forEach((b, j) => { b.className = j < step ? 'done' : j === step ? 'cur' : ''; });
+}
+function buildDots(){
+  const d = document.getElementById('dots');
+  d.innerHTML = STEPS.map((s, j) => `<button aria-label="Step ${j+1}: ${s.t}"></button>`).join('');
+  d.querySelectorAll('button').forEach((b, j) => b.onclick = () => go(j));
+}
+document.getElementById('next').onclick = () => go(step === STEPS.length-1 ? 0 : step+1);
+document.getElementById('prev').onclick = () => go(step-1);
+document.getElementById('replay').onclick = () => { const s = step; go(Math.max(0, s-1), true); go(s); };
+document.getElementById('view').onclick = () => go(step);
+renderer.domElement.addEventListener('pointerdown', () => { cam = null; });
+
+function setT(m, on){ if (m.transparent !== on){ m.transparent = on; m.needsUpdate = true; } }
+function applyState(){
+  const riskOn = STEPS[step].risk;
+  for (const p of parts){
+    const m = p.mesh.material;
+    if (p.group === 'Skull'){ p.mesh.visible = state.s !== 'hidden'; const gh = state.s === 'ghost'; setT(m, gh); m.opacity = gh ? .16 : 1; m.depthWrite = !gh; }
+    else if (p.group === 'Cerebral cortex'){ const o = state.cx; setT(m, o < .99); m.opacity = o; m.depthWrite = o >= .99; }
+    const risky = riskOn && RISK.some(r => r.part === p);
+    m.emissive.set(risky ? 0x6a4a00 : 0); if (risky) m.color.set(0xffcf4a).convertSRGBToLinear(); else m.color.copy(p.mesh.userData.base);
+  }
+  flapGroup.visible = state.s === 'solid' || state.flap > .01;
+  cutSkull.uOn.value = state.flap > .01 ? 1 : 0;
+  cutFlap.uOff.value.copy(D).multiplyScalar(state.flap * 70).add(new THREE.Vector3(0, state.flap*20, 0));
+  flapGroup.children.forEach(m => { setT(m.material, state.flap > .5); m.material.opacity = 1 - Math.max(0, state.flap - .5)*1.6; m.material.depthWrite = state.flap <= .5; });
+  flapGroup.visible = state.flap > .01 && state.flap < .99;
+  dura.visible = state.dura > .01 && state.s !== 'hidden'; dura.material.opacity = .92 * state.dura;
+  cutBrain.uOn.value = state.cut > .01 ? 1 : 0;
+  const depth = E.distanceTo(TUMOUR); cutBrain.uT0.value = -Math.max(.5, depth * state.cut); cutBrain.uR.value = 3 + 6*state.cut;
+  tumour.visible = state.tum > .02; tumour.scale.setScalar(Math.max(.02, state.tum));
+}
+
+const tmp = new THREE.Vector3();
+function place(el, p, show){
+  if (!show){ el.style.display = 'none'; return; }
+  tmp.copy(p).project(camera); if (tmp.z > 1){ el.style.display = 'none'; return; }
+  el.style.display = 'block'; el.style.left = ((tmp.x+1)/2*stage.clientWidth) + 'px'; el.style.top = ((1-tmp.y)/2*stage.clientHeight) + 'px';
+}
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .1);
+  if (!home) return;
+  if (tAnim < 1){ tAnim = Math.min(1, tAnim + dt/1.6); const k = tAnim < .5 ? 4*tAnim**3 : 1 - (-2*tAnim+2)**3/2;
+    for (const f of ['cx','flap','dura','cut','tum']) state[f] = from[f] + (to[f]-from[f])*k;
+    state.s = (to.s === 'solid' || from.s === to.s || k > .5) ? to.s : from.s; }
+  if (cam){ cam.t = Math.min(1, cam.t + dt/1.2); const k = 1 - (1-cam.t)**3; controls.target.lerpVectors(cam.fT, cam.tT, k); camera.position.lerpVectors(cam.fP, cam.tP, k); if (cam.t >= 1) cam = null; }
+  applyState(); controls.update(); renderer.render(scene, camera);
+  const S = STEPS[step];
+  const svg = document.getElementById('leaders'); let lines = '';
+  const showRisk = S.risk && S.view === 'plan';
+  const pts = RISK.filter(r => r.el).map(r => { r.el.classList.add('side'); tmp.copy(r.at).project(camera); return {r, x:(tmp.x+1)/2*stage.clientWidth, y:(1-tmp.y)/2*stage.clientHeight}; }).sort((a, b) => a.y - b.y);
+  const W = stage.clientWidth, colX = Math.min(W - 190, Math.max(...pts.map(p => p.x)) + 70), y0 = pts.length ? pts.reduce((a, p) => a + p.y, 0)/pts.length - (pts.length-1)*17 : 0;
+  pts.forEach((p, j) => { const el = p.r.el; el.style.display = showRisk ? 'block' : 'none'; if (!showRisk) return;
+    const ly = y0 + j*34; el.style.left = colX + 'px'; el.style.top = ly + 'px';
+    lines += `<line x1="${p.x}" y1="${p.y}" x2="${colX}" y2="${ly}" stroke="#ffcf4a" stroke-width="1.5"/><circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#ffcf4a" stroke="#16181b" stroke-width="1.5"/>`; });
+  svg.innerHTML = lines;
+  place(tumour.userData.tag, TUMOUR.clone().add(new THREE.Vector3(0, TR*1.1, 0)), tumour.visible && S.view !== 'surgeon' && !showRisk);
+});
+}
+</script>

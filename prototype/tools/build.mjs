@@ -24,6 +24,7 @@ function leafConcepts(rootIds) {
 
 const RENAME = { 'occipital part of head': 'occipital bone', 'ethmoid': 'ethmoid bone' };
 function groupOf(name) {
+  if (/arter/.test(name)) return 'Arteries';
   if (/bone/.test(name)) return 'Skull';
   if (/ventricle|aqueduct/.test(name)) return 'Ventricles';
   if (/midbrain|pons|medulla|colliculus/.test(name)) return 'Brainstem';
@@ -47,7 +48,8 @@ const scene = doc.createScene('anatomy');
 const parts = [];
 const brain = leafConcepts(['FMA50801']);
 const skull = leafConcepts(['FMA53672', 'FMA52736']);
-for (const [c, files] of [...brain, ...skull]) {
+const ART = process.argv[4] === 'arteries' ? leafConcepts(['FMA50454','FMA3949','FMA4062','FMA50082','FMA50029','FMA50030','FMA50542','FMA50584','FMA50585']) : new Map();
+for (const [c, files] of [...brain, ...skull, ...ART]) {
   let name = names.get(c); name = RENAME[name] || name;
   const pos = [], idx = [];
   for (const f of files) { const o = readObj(`${OBJ}/${f}.obj`); const base = pos.length / 3; pos.push(...o.v); idx.push(...o.idx.map(i => i + base)); }
